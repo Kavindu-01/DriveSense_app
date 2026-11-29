@@ -8,11 +8,12 @@ import com.google.mlkit.vision.face.FaceDetectorOptions
 object FaceClients {
     fun create(context:Context):FaceDetector {
         val options=FaceDetectorOptions.Builder()
-            .setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_FAST)
+            .setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_ACCURATE)
             .setClassificationMode(FaceDetectorOptions.CLASSIFICATION_MODE_ALL)
             .setLandmarkMode(FaceDetectorOptions.LANDMARK_MODE_ALL)
-            .setContourMode(FaceDetectorOptions.CONTOUR_MODE_ALL)
-            .setMinFaceSize(0.2f).build()
+            .setContourMode(FaceDetectorOptions.CONTOUR_MODE_NONE)
+            .enableTracking()
+            .setMinFaceSize(0.15f).build()
         return try { FaceDetection.getClient(options) }
         catch(e:IllegalStateException) {
             // Normal startup is handled by MlKitInitProvider. Public initialize() is NOT idempotent.
