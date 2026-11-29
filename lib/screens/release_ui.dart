@@ -88,16 +88,112 @@ Widget actionButton(
     label: Text(title),
   ),
 );
-Widget pageList(List<Widget> children) => Align(
-  alignment: Alignment.topCenter,
-  child: ConstrainedBox(
-    constraints: const BoxConstraints(maxWidth: 720),
-    child: ListView(
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
-      children: children,
+Widget pageList(List<Widget> children) => LayoutBuilder(
+  builder: (context, bounds) => Align(
+    alignment: Alignment.topCenter,
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 760),
+      child: ListView(
+        padding: EdgeInsets.fromLTRB(
+          bounds.maxWidth < 360 ? 12 : 20,
+          12,
+          bounds.maxWidth < 360 ? 12 : 20,
+          28,
+        ),
+        children: children,
+      ),
     ),
   ),
 );
+Widget metricGrid(BuildContext context, List<(String, String)> metrics) =>
+    LayoutBuilder(
+      builder: (context, box) {
+        final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.8);
+        final columns = (box.maxWidth / (136 * scale)).floor().clamp(
+          1,
+          metrics.length,
+        );
+        final width = (box.maxWidth - (columns - 1) * 10) / columns;
+        return Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          children: [
+            for (final metric in metrics)
+              SizedBox(
+                width: width,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.surfaceContainerLow,
+                    borderRadius: BorderRadius.circular(26),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: metricBox(context, metric.$1, metric.$2),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+String speedText(dynamic value) =>
+    value is num ? '${value.toStringAsFixed(1)} km/h' : '—';
+Widget coveragePill(BuildContext context, String text, bool available) =>
+    Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(100),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            available ? Icons.check_circle_outline : Icons.info_outline,
+            size: 17,
+            color: available
+                ? Theme.of(context).colorScheme.primary
+                : Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+          const SizedBox(width: 7),
+          Flexible(child: Text(text, style: const TextStyle(fontSize: 12))),
+        ],
+      ),
+    );
+Widget sensorCoverage(BuildContext context, DeviceMonitor m) {
+  final w = words(m);
+  final sensors = (m.state['sensorCapabilities'] as List? ?? [])
+      .whereType<Map>();
+  return Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(w('sensorCoverageHint'), style: const TextStyle(height: 1.6)),
+      const SizedBox(height: 12),
+      for (final sensor in sensors)
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          dense: true,
+          leading: Icon(
+            sensor['available'] == true
+                ? Icons.check_circle_outline
+                : Icons.swap_horiz,
+          ),
+          title: Text(w('sensor_${sensor['sensor']}')),
+          subtitle: Text(
+            w(
+              sensor['available'] == true
+                  ? (sensor['active'] == true
+                        ? 'sensorListening'
+                        : 'sensorWaiting')
+                  : 'fallback_${sensor['sensor']}',
+            ),
+          ),
+        ),
+      if (sensors.isEmpty) Text(w('sensorStartHint')),
+    ],
+  );
+}
+
 Future<bool> confirm(
   BuildContext context,
   AppWords w,
@@ -138,6 +234,8 @@ String cameraText(DeviceMonitor m) {
       'resting' => 'cameraRest',
       'starting' => 'cameraStarting',
       'analysis_wait' => 'cameraAnalysisWait',
+      'covered' => 'cameraCovered',
+      'face_unavailable' => 'cameraFacePaused',
       _ => 'cameraIdle',
     },
     {'seconds': m.number('cameraWait').toInt()},
@@ -395,7 +493,7 @@ class _HomeNavigationScreenState extends State<HomeNavigationScreen> {
     final w = words(m);
     final c = Theme.of(context).colorScheme;
     final trip = m.state['tripActive'] == true;
-    final gps = (m.state['gpsStatus'] as String? ?? '').startsWith('GPS ±');
+    final gps = m.state['speedValid'] == true;
     return pageList([
       panel(
         context,
@@ -461,22 +559,38 @@ class _HomeNavigationScreenState extends State<HomeNavigationScreen> {
                 ),
               ),
             const SizedBox(height: 28),
-            Row(
+            metricGrid(context, [
+              (
+                w('distance'),
+                '${(m.number('distance') / 1000).toStringAsFixed(2)} km',
+              ),
+              (w('time'), durationText(m.number('duration'))),
+              if (trip) (w('topSpeed'), speedText(m.state['topSpeed'])),
+              if (trip) (w('averageSpeed'), speedText(m.state['averageSpeed'])),
+            ]),
+            const SizedBox(height: 16),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
               children: [
-                Expanded(
-                  child: metricBox(
-                    context,
-                    w('distance'),
-                    '${(m.number('distance') / 1000).toStringAsFixed(2)} km',
+                coveragePill(
+                  context,
+                  w(
+                    m.state['eyeChecksAvailable'] == true
+                        ? 'eyesAvailable'
+                        : 'eyesUnavailable',
                   ),
+                  m.state['eyeChecksAvailable'] == true,
                 ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: metricBox(
-                    context,
-                    w('time'),
-                    durationText(m.number('duration')),
+                coveragePill(
+                  context,
+                  w(
+                    m.state['fatigueMode'] == 'driving_patterns' ||
+                            m.state['fatigueMode'] == 'eyes_and_motion'
+                        ? 'patternsOn'
+                        : 'patternsLimited',
                   ),
+                  gps,
                 ),
               ],
             ),
@@ -518,7 +632,11 @@ class _HomeNavigationScreenState extends State<HomeNavigationScreen> {
       note(
         context,
         cameraText(m),
-        w('cameraCheckBody'),
+        w(
+          m.state['eyeChecksAvailable'] == true
+              ? 'cameraCheckBody'
+              : 'fallbackDrivingBody',
+        ),
         icon: Icons.visibility_outlined,
         caution:
             m.state['cameraPhase'] == 'failed' ||
@@ -577,6 +695,29 @@ class _HomeNavigationScreenState extends State<HomeNavigationScreen> {
                       : 'movementUnavailable',
                 ),
               ),
+            ),
+            metricGrid(context, [
+              (w('minimumSpeed'), speedText(m.state['minimumSpeed'])),
+              (
+                w('motionForce'),
+                m.state['motionReady'] == true
+                    ? '${m.number('gForce').toStringAsFixed(2)} g'
+                    : '—',
+              ),
+            ]),
+            const SizedBox(height: 12),
+            Text(
+              w(
+                m.state['speedSource'] == 'estimated'
+                    ? 'speedEstimatedHint'
+                    : 'speedQualityHint',
+              ),
+            ),
+            const SizedBox(height: 12),
+            ExpansionTile(
+              tilePadding: EdgeInsets.zero,
+              title: Text(w('sensorCoverage')),
+              children: [sensorCoverage(context, m)],
             ),
             ListTile(
               contentPadding: EdgeInsets.zero,
@@ -716,6 +857,7 @@ class _CameraCheckPageState extends State<CameraCheckPage> {
           m.number('frameAge') < 6000 &&
           m.state.containsKey('frameAge');
       final eyes =
+          m.state['eyeChecksAvailable'] == true &&
           m.state['cameraPhase'] == 'checking' &&
           frame &&
           m.number('analysisAge') >= 0 &&
@@ -934,27 +1076,36 @@ class TripPage extends StatelessWidget {
               style: Theme.of(context).textTheme.titleMedium,
             ),
             const SizedBox(height: 16),
-            JourneyMap(monitor: m, route: route, events: events),
+            JourneyMap(
+              monitor: m,
+              route: route,
+              events: events,
+              tripSummary: true,
+            ),
             const SizedBox(height: 20),
             panel(
               context,
-              Row(
-                children: [
-                  Expanded(
-                    child: metricBox(
-                      context,
-                      w('distance'),
-                      '${km.toStringAsFixed(2)} km',
-                    ),
+              metricGrid(context, [
+                (w('distance'), '${km.toStringAsFixed(2)} km'),
+                (w('time'), durationText(trip['duration'] as num)),
+                (w('topSpeed'), speedText(trip['topSpeed'])),
+                (
+                  w('averageSpeed'),
+                  speedText(
+                    trip['averageSpeed'] ??
+                        ((trip['duration'] as num) > 0
+                            ? km / (trip['duration'] as num) * 3600
+                            : null),
                   ),
-                  Expanded(
-                    child: metricBox(
-                      context,
-                      w('time'),
-                      durationText(trip['duration'] as num),
-                    ),
-                  ),
-                ],
+                ),
+                (w('minimumSpeed'), speedText(trip['minimumSpeed'])),
+              ]),
+            ),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 20),
+              child: Text(
+                w('tripSpeedHint'),
+                style: Theme.of(context).textTheme.bodySmall,
               ),
             ),
             note(
@@ -1019,10 +1170,12 @@ class JourneyMap extends StatelessWidget {
     required this.monitor,
     this.route = const [],
     this.events = const [],
+    this.tripSummary = false,
   });
   final DeviceMonitor monitor;
   final List route;
   final List events;
+  final bool tripSummary;
   @override
   Widget build(BuildContext context) {
     final m = monitor;
@@ -1030,8 +1183,16 @@ class JourneyMap extends StatelessWidget {
         .map((p) => LatLng((p[0] as num).toDouble(), (p[1] as num).toDouble()))
         .toList();
     final zones = m.state['hotspots'] as List? ?? [];
-    final lat = m.state['latitude'] as num?;
-    final lon = m.state['longitude'] as num?;
+    final lat = tripSummary ? null : m.state['latitude'] as num?;
+    final lon = tripSummary ? null : m.state['longitude'] as num?;
+    if (tripSummary && points.isEmpty) {
+      return note(
+        context,
+        words(m)('noRoute'),
+        words(m)('speedQualityHint'),
+        icon: Icons.map_outlined,
+      );
+    }
     final center = points.isNotEmpty
         ? points.first
         : lat != null && lon != null
@@ -1469,6 +1630,7 @@ class HelpPage extends StatelessWidget {
               ('helpAutomatic', 'helpAutomaticBody'),
               ('helpEmergency', 'helpEmergencyBody'),
               ('privacy', 'privacyBody'),
+              ('sensorHelp', 'sensorCoverageHint'),
             ])
               panel(
                 context,
@@ -1486,6 +1648,14 @@ class HelpPage extends StatelessWidget {
                   ],
                 ),
               ),
+            panel(
+              context,
+              ExpansionTile(
+                tilePadding: EdgeInsets.zero,
+                title: Text(w('sensorCoverage')),
+                children: [sensorCoverage(context, m)],
+              ),
+            ),
             actionButton(w('shareReport'), () async {
               if (await confirm(
                 context,
