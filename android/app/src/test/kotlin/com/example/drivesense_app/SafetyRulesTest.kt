@@ -3,6 +3,21 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class SafetyRulesTest {
+    @Test fun missingGpsStillAllowsIndependentImpactAndAudio() {
+        assertTrue(CrashFusion.confirmed(true,false,true,true,false))
+    }
+    @Test fun missingMotionHardwareStillAllowsGpsAndAudio() {
+        assertTrue(CrashFusion.confirmed(false,true,true,true,false))
+    }
+    @Test fun correlatedStillnessCannotBeDoubleCountedAsIndependentEvidence() {
+        assertFalse(CrashFusion.confirmed(true,false,false,true,false))
+        assertFalse(CrashFusion.confirmed(false,true,false,true,false))
+        assertFalse(CrashFusion.confirmed(false,false,true,true,false))
+    }
+    @Test fun twoGroupsStillNeedConfirmationUnlessStrongOverrideApplies() {
+        assertFalse(CrashFusion.confirmed(true,true,false,false,false))
+        assertTrue(CrashFusion.confirmed(true,true,false,false,true))
+    }
     @Test fun prolongedClosureRequiresContinuousEvidence() {
         val rule=ClosureRule()
         for(t in 0L..1400L step 200) assertFalse(rule.observe(t,true))
@@ -42,3 +57,4 @@ class SafetyRulesTest {
         assertTrue(CrashFusion.strongOverride(6.0,true,true))
     }
 }
+
