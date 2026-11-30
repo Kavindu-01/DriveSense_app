@@ -12,6 +12,17 @@ class AppWords {
   }
 
   static const phrases = <String, List<String>>{
+    'mapOverview': ['Show all hotspot zones', 'අනතුරු කලාප ඔක්කොම බලන්න'],
+    'mapRecentTrips': ['Show recent routes', 'මෑත ගමන් මාර්ග බලන්න'],
+    'drivingCoverage': [
+      'Scored {observed} of {total}',
+      'ලකුණු ගණන් කළ කාලය {observed} / {total}',
+    ],
+    'fatigueNoCoverage': [
+      'Fatigue coverage unavailable',
+      'නිදිමත පරීක්ෂාවට දත්ත ලැබුණේ නැහැ',
+    ],
+    'eventPhoneMovement': ['Phone movement', 'ෆෝන් එකේ චලනය'],
     'topSpeed': ["Top speed", "වැඩිම වේගය"],
     'averageSpeed': ["Average speed", "සාමාන්‍ය වේගය"],
     'minimumSpeed': ["Lowest moving speed", "අඩුම ගමන් වේගය"],
@@ -124,6 +135,165 @@ class AppWords {
     ],
     'eventBreak': ["Break reminder", "විවේකයක් ගන්න මතක් කිරීම"],
     'noRoute': ['No route was saved', 'මේ ගමනේ මාර්ගය සටහන් වෙලා නැහැ'],
+    'headAvailable': ["Head movement visible", "හිසේ චලනය පේනවා"],
+    'headUnavailable': ["Head movement unavailable", "හිසේ චලනය පැහැදිලි නැහැ"],
+    'headPhase_waiting': [
+      "Waiting for a usable head position",
+      "හිසේ පිහිටීම පැහැදිලිව පේනකල් ඉන්නවා",
+    ],
+    'headPhase_phone_moving': [
+      "Hold the phone steadier; head checks are less reliable while it moves.",
+      "ෆෝන් එක ටිකක් නිශ්චලව තියාගන්න. ඒක හෙල්ලෙනකොට හිසේ චලනය හරියට බලන්න අමාරුයි.",
+    ],
+    'headPhase_face_forward': [
+      "Face forward briefly to learn your usual position.",
+      "සාමාන්‍ය පිහිටීම ඉගෙනගන්න මොහොතක් කෙළින් බලන්න.",
+    ],
+    'headPhase_learning': [
+      "Learning your usual head position…",
+      "හිස සාමාන්‍යයෙන් තියෙන විදිහ ඉගෙනගන්නවා…",
+    ],
+    'headPhase_ready': ["Head check ready", "හිසේ චලනය බලන්න සූදානම්"],
+    'headPhase_looking_away': [
+      "Looking to the side — brief road checks are allowed.",
+      "පැත්තකට බලනවා — පාර බලන්න කරන කෙටි බැලීම්වලට දඬුවම් නැහැ.",
+    ],
+    'headPhase_drooping': [
+      "Head is below or tilted from your usual position.",
+      "හිස සාමාන්‍ය තැනට වඩා පහළට හෝ පැත්තට ඇල වෙලා.",
+    ],
+    'poseLowerConfidence': [
+      "Head position is estimated from the upper body. Confidence is lower; this does not confirm sleep.",
+      "හිසේ පිහිටීම ඇස්තමේන්තු කරන්නේ උඩුකය බලලා. විශ්වාසය අඩුයි; මේකෙන් නිදිමත තහවුරු වෙන්නේ නැහැ.",
+    ],
+    'tooDark': [
+      "Too little image detail. Eye or head tracking cannot be guaranteed in a black silhouette.",
+      "රූපයේ විස්තර මදි. කළු ඡායාවක් වගේ පෙනෙද්දී ඇස් හෝ හිස හරියට බලන්න බැරි වෙන්න පුළුවන්.",
+    ],
+    'recalibrateHead': [
+      "Learn my head position again",
+      "හිසේ පිහිටීම ආයෙත් ඉගෙනගන්න",
+    ],
+    'scoreInsufficient': [
+      "Not enough coverage to score this trip",
+      "ගමනට ලකුණු දෙන්න දත්ත මදි",
+    ],
+    'scoreProvisional': ["Provisional driving score", "තාවකාලික ගමන් ලකුණු"],
+    'scoreLegacy': [
+      "Older trip — current scoring unavailable",
+      "පරණ ගමනක් — අලුත් ලකුණු ක්‍රමයට දත්ත මදි",
+    ],
+    'fairScoreHint': [
+      "Your driving score reflects repeated unsafe patterns backed by reliable readings. Fatigue checks are shown separately.",
+      "විශ්වාස කළ හැකි දත්තවලින් නැවත නැවත පෙනෙන අවදානම් රිය පැදවීමේ රටා අනුව ලකුණු දෙනවා. නිදිමත පරීක්ෂාව වෙනම පෙන්නනවා.",
+    ],
+    'safetyCategory': ["Safety signals", "ආරක්ෂාවට අදාළ ලකුණු"],
+    'smoothnessCategory': ["Smoothness", "ගමනේ සුමට බව"],
+    'scoreCounted': [
+      "Patterns affecting this score: {count}",
+      "ලකුණු වෙනස් කළ රටා: {count}",
+    ],
+    'scoreReviewed': [
+      "Events marked normal: {count}",
+      "සාමාන්‍යයි කියලා ලකුණු කළ සිදුවීම්: {count}",
+    ],
+    'scoreCalibrationHint': [
+      "Vehicle profiles are initial settings. Scores stay provisional until normal-trip calibration and validation are completed. Deductions account for distance and usable monitoring time.",
+      "වාහන අනුව තියෙන්නේ මුල් සැකසුම්. සැබෑ සාමාන්‍ය ගමන්වලින් සකස් කරලා තහවුරු කරනකල් ලකුණු තාවකාලිකයි. දුර සහ භාවිත කළ හැකි පරීක්ෂා කාලයත් ගණන් ගන්නවා.",
+    ],
+    'eventReviewedNormal': [
+      "Marked normal · original record retained",
+      "සාමාන්‍යයි ලෙස ලකුණු කළා · මුල් සටහන තියෙනවා",
+    ],
+    'eventAffectsScore': [
+      "Used to check for repeated unsafe driving",
+      "අවදානම් රිය පැදවීම් නැවත සිදුවෙනවද බලන්න මේක ගණන් ගන්නවා",
+    ],
+    'eventNoPenalty': [
+      "Recorded for context · no score penalty",
+      "තොරතුරක් විදිහට සටහන් කළා · ලකුණු අඩු කරන්නේ නැහැ",
+    ],
+    'reviewEvent': ["Review this event", "සිදුවීම බලන්න"],
+    'markNormal': ["This was normal driving", "මේක සාමාන්‍ය රිය පැදවීමක්"],
+    'restoreEvent': [
+      "Restore original classification",
+      "මුල් වර්ගීකරණයට ආපහු යන්න",
+    ],
+    'contactIncomplete': [
+      "Emergency contact setup incomplete",
+      "හදිසි අංකය තවම සකස් කරලා නැහැ",
+    ],
+    'contactIncompleteHint': [
+      "Save your emergency contact in Your details and allow SMS/calls. Until then, an emergency sounds the alarm but cannot contact that person.",
+      "ඔබේ තොරතුරුවල හදිසි අංකය සුරකින්න. SMS හා ඇමතුම් අවසරත් දෙන්න. එතකල් හදිසියකදී ඇලාරම් එක ඇහුණත් ඒ කෙනාව අමතන්න බැහැ.",
+    ],
+    'alarmMuted': ["Alarm volume is muted", "ඇලාරම් හඬ නවත්වලා"],
+    'alarmMutedHint': [
+      "Open Settings and raise the alarm volume. Music volume does not control the emergency siren.",
+      "සැකසුම්වලින් ඇලාරම් හඬ වැඩි කරන්න. සංගීත හඬෙන් හදිසි ඇලාරම් එක පාලනය වෙන්නේ නැහැ.",
+    ],
+    'alarmVolume': ["Phone alarm volume", "ෆෝන් එකේ ඇලාරම් හඬ"],
+    'alarmStreamHint': [
+      "The siren and speech use alarm audio. Test with media muted. Your phone’s alarm volume, Do Not Disturb and audio routing can still affect what you hear.",
+      "සයිරන් එකත් හඬ දැනුම්දීම්ත් ඇලාරම් හඬ භාවිත කරනවා. සංගීත හඬ නවත්තලා පරීක්ෂා කරන්න. ෆෝන් එකේ ඇලාරම් හඬ, බාධා නොකරන්න සැකසුම් සහ හඬ යන උපකරණයත් බලපාන්න පුළුවන්.",
+    ],
+    'smsQueuedCallIn': [
+      "Emergency SMS queued. Respond within {seconds}s to stop the call.",
+      "හදිසි SMS පෝලිමට එක් කළා. ඇමතුම නවත්තන්න තත්පර {seconds}ක් ඇතුළත ප්‍රතිචාර දෙන්න.",
+    ],
+    'smsCannotRecall': [
+      "Already submitted messages cannot be recalled. This stops pending retries and calling.",
+      "දැනටමත් යවන්න බාරදුන් පණිවිඩ ආපහු ගන්න බැහැ. ඉතිරි නැවත උත්සාහ කිරීම් හා ඇමතුම නවත්වන්න පුළුවන්.",
+    ],
+    'callRequested': [
+      "Call requested — connection is not verified",
+      "ඇමතුම ඉල්ලුවා — සම්බන්ධ වුණාද තහවුරු නැහැ",
+    ],
+    'dispatchStatus': ["Emergency delivery status", "හදිසි පණිවිඩ තත්ත්වය"],
+    'sms_queued': ["Queued", "පෝලිමේ"],
+    'sms_sending': [
+      "Waiting for phone submission result",
+      "ෆෝන් එකෙන් ප්‍රතිඵලය ලැබෙනකල්",
+    ],
+    'sms_retry_wait': ["Waiting to retry", "නැවත උත්සාහ කරන්න බලා ඉන්නවා"],
+    'sms_sent_delivery_unknown': [
+      "Sent by phone · delivery unknown",
+      "ෆෝන් එකෙන් යැවුණා · ලැබුණාද තහවුරු නැහැ",
+    ],
+    'sms_delivered': ["Delivery confirmed", "ලැබුණු බව තහවුරුයි"],
+    'sms_failed': ["Sending failed", "යැවීම අසාර්ථකයි"],
+    'sms_partially_sent': [
+      "Only some message parts sent",
+      "පණිවිඩයේ කොටස් කිහිපයක් විතරයි යැවුණේ",
+    ],
+    'sms_submission_unknown': [
+      "Sending result unknown · not retried to avoid duplicates",
+      "යැවුණාද තහවුරු නැහැ · දෙවරක් යැවීම වළක්වන්න නැවත යවන්නේ නැහැ",
+    ],
+    'sms_permission_missing': ["SMS permission needed", "SMS අවසරය අවශ්‍යයි"],
+    'sms_cancelled': ["Pending message cancelled", "ඉතිරි පණිවිඩය අවලංගු කළා"],
+    'eventHead': ["Head movement observed", "හිසේ චලනයක් දැක්කා"],
+    'eventBump': ["Road or phone jolt", "පාරේ හෝ ෆෝන් එකේ ගැස්සීමක්"],
+    'eventPattern': [
+      "Repeated extreme driving pattern",
+      "නැවත නැවත වුණු දැඩි ගමන් රටාවක්",
+    ],
+    'warningHead': [
+      "Repeated head movement. Stay alert and rest if tired.",
+      "හිස නැවත නැවත පහළට යනවා. අවධානයෙන් ඉන්න; නිදිමත නම් නවත්තලා විවේක ගන්න.",
+    ],
+    'noDeliveryRecords': [
+      'No emergency messages recorded yet',
+      'තවම හදිසි පණිවිඩ සටහන් නැහැ',
+    ],
+    'headPhase_looking_up': [
+      'Looking upward — no fatigue penalty',
+      'ඉහළට බලනවා — නිදිමත කියලා ලකුණු අඩු කරන්නේ නැහැ',
+    ],
+    'callBlocked': [
+      'The phone blocked the call. Check SMS delivery status.',
+      'ෆෝන් එක ඇමතුම අවහිර කළා. SMS තත්ත්වය බලන්න.',
+    ],
     'loading': ['Getting ready…', 'සූදානම් වෙමින්…'],
     'chooseLanguage': ['Choose your language', 'ඔබේ භාෂාව තෝරන්න'],
     'chooseHint': [
@@ -172,6 +342,19 @@ class AppWords {
       "Waiting for your location",
       "වේගය බලන්න GPS දත්ත ලැබෙනකල් ඉන්නවා",
     ],
+    'preciseLocationNeeded': [
+      "Allow precise location in phone settings to track speed and trips.",
+      "වේගයයි ගමනයි සටහන් කරන්න ෆෝන් සැකසුම්වල නිවැරදි ස්ථානයට අවසර දෙන්න.",
+    ],
+    'locationDisabled': [
+      "Turn on location in your phone settings.",
+      "ෆෝන් සැකසුම්වල Location ක්‍රියාත්මක කරන්න.",
+    ],
+    'weakLocation': [
+      "Waiting for a stronger GPS signal. Try an open area.",
+      "GPS සංඥාව දුර්වලයි. එළිමහන් තැනකට ගිහින් බලන්න.",
+    ],
+    'openLocationSettings': ["Open phone settings", "ෆෝන් සැකසුම් අරින්න"],
     'distance': ['Distance', 'දුර'],
     'time': ['Trip time', 'ගමන් කාලය'],
     'startChecks': ["Turn on safety checks", "ආරක්ෂක පරීක්ෂා පටන් ගන්න"],
@@ -247,9 +430,9 @@ class AppWords {
       'This check stays live while this screen is open. Short checks during driving save battery. Nothing is recorded.',
       'මේ තිරය විවෘත විට කැමරාව දිගටම ක්‍රියාත්මකයි. ගමනේදී කෙටි පරීක්ෂාවලින් බැටරිය ඉතිරි කරයි. කිසිවක් පටිගත නොකරයි.',
     ],
-    'cameraSafeTest': [
-      'Only test closing your eyes when safely stopped.',
-      'ඇස් වැසීම පරීක්ෂා කරන්න ආරක්ෂිතව නවතා ඇති විට පමණයි.',
+    'cameraPositionReady': [
+      'Check that your face is clearly in view before you drive.',
+      'ගමන පටන් ගන්න කලින් කැමරාවට මුහුණ පැහැදිලිව පේනවද බලන්න.',
     ],
     'retry': ['Try again', 'නැවත උත්සාහ කරන්න'],
     'finishSetup': ['Finish setup', 'සැකසීම අවසන් කරන්න'],
@@ -317,22 +500,20 @@ class AppWords {
       'ස්ථානය, කැමරාව, මයික්‍රෆෝනය සහ දැනුම්දීම් සඳහා අවසර දෙන්න.',
     ],
     'phoneSettings': ['Open phone settings', 'දුරකථන සැකසුම් විවෘත කරන්න'],
-    'alarmTest': ['Check sound & vibration', 'හඬ හා කම්පනය පරීක්ෂා කරන්න'],
     'alarmHint': [
       "Check your phone’s alarm volume too.",
       "ෆෝන් එකේ ඇලාරම් හඬත් ඇහෙන තරමට තියෙනවද බලන්න.",
     ],
     'speechVolume': ['Spoken warning volume', 'හඬ දැනුම්දීම් මට්ටම'],
     'emergencySettings': ['Calls & messages', 'ඇමතුම් හා පණිවිඩ'],
-    'practiceDispatch': [
-      'Allow test messages & calls',
-      'පරීක්ෂණ පණිවිඩ හා ඇමතුම් ඉඩ දෙන්න',
+    'automaticDispatch': [
+      "Automatic emergency SMS & call",
+      "ස්වයංක්‍රීය හදිසි SMS හා ඇමතුම්",
     ],
-    'practiceHint': [
-      'An unanswered alert may SMS your saved contact and personal test number, then call the test number. Charges may apply.',
-      'ප්‍රතිචාර නොදුන් ඇඟවීමකින් සුරැකි අංකයට හා පරීක්ෂණ අංකයට SMS යවා පරීක්ෂණ අංකයට ඇමතුමක් ඉල්ලිය හැකියි. ගාස්තු අය විය හැකියි.',
+    'automaticDispatchHint': [
+      "DriveSense texts your saved emergency contact. After the message is queued, you have 20 seconds to respond before it calls the same contact.",
+      "DriveSense සුරැකි හදිසි අංකයට SMS එකක් යවනවා. පණිවිඩය යවන්න සූදානම් කළ පසු තත්පර 20ක් ඇතුළත ප්‍රතිචාරයක් නැත්නම් ඒ අංකයටම අමතනවා.",
     ],
-    'testNumber': ['Personal test number', 'පුද්ගලික පරීක්ෂණ අංකය'],
     'countdownSetting': [
       'Time to respond: {seconds}s',
       'ප්‍රතිචාරයට කාලය: තත්පර {seconds}',
@@ -357,8 +538,8 @@ class AppWords {
       'පණිවිඩ හා ඇමතුම් නවතා ඇත. මෙයින් කිසිවකු අමතන්නේ නැහැ.',
     ],
     'alertOnHint': [
-      'An unanswered alert may contact the configured test numbers.',
-      'ප්‍රතිචාර නොදුන්නොත් සැකසූ පරීක්ෂණ අංක අමතනු ලැබිය හැකියි.',
+      "Your saved emergency contact will be alerted if you don’t cancel.",
+      "අවලංගු නොකළොත් සුරැකි හදිසි අංකයට දැනුම් දෙනවා.",
     ],
     'startAlert': ['Start emergency alert', 'හදිසි ඇඟවීම අරඹන්න'],
     'confirmAlert': ['Start an alert?', 'ඇඟවීමක් අරඹන්නද?'],
@@ -366,15 +547,6 @@ class AppWords {
       'This starts a countdown. Cancel if you are safe.',
       'මෙය ගණන් කිරීමක් අරඹයි. ආරක්ෂිත නම් අවලංගු කරන්න.',
     ],
-    'practiceAlert': [
-      'Practise cancelling an alert',
-      'ඇඟවීම අවලංගු කිරීම පුහුණු වන්න',
-    ],
-    'noPublicCalls': [
-      'This phone-test build does not automatically contact 119.',
-      'මේ දුරකථන පරීක්ෂණ නිකුතුව ස්වයංක්‍රීයව 119 අමතන්නේ නැහැ.',
-    ],
-    'callTest': ['Open the test number', 'පරීක්ෂණ අංකය විවෘත කරන්න'],
     'callPermissions': [
       'Allow calls & messages',
       'ඇමතුම් හා පණිවිඩ අවසර දෙන්න',
@@ -427,15 +599,49 @@ class AppWords {
       'අසල ඇඟවීම් සඳහා තහවුරු කළ ස්ථාන දත්ත එක් කරන්න.',
     ],
     'zoneCount': ['{count} locations available', 'ස්ථාන {count}ක් ඇත'],
-    'zoneHint': [
-      'Warnings within 100 m, with an earlier reminder at higher speeds.',
-      'මීටර් 100ක් ඇතුළත ඇඟවීමක් ලැබේ. වැඩි වේගයකදී ඊට පෙර මතක් කරයි.',
+    'allZones': ['All provinces', 'ඔක්කොම පළාත්'],
+    'westernProvince': ['Western', 'බස්නාහිර'],
+    'wayambaProvince': ['Wayamba', 'වයඹ'],
+    'southernProvince': ['Southern', 'දකුණ'],
+    'showZone': ['Show this 100 m zone', 'මේ මීටර් 100 සීමාව බලන්න'],
+    'zoneRepresentative': [
+      'A warning point on the named road or in the named area. The original list does not identify an exact crash position.',
+      'නම සඳහන් පාරේ හෝ ප්‍රදේශයේ ඇඟවීම් දෙන තැනක්. මුල් ලැයිස්තුවේ අනතුර වුණු තැන හරියටම සඳහන් නැහැ.',
     ],
-    'importZones': ['Add location file', 'ස්ථාන ගොනුව එක් කරන්න'],
-    'imported': ['Locations added', 'ස්ථාන එක් කළා'],
-    'importError': [
-      'We couldn’t read that file. Check its format and try again.',
-      'ගොනුව කියවිය නොහැකියි. ආකෘතිය බලා නැවත උත්සාහ කරන්න.',
+    'activeZones': [
+      '{count} alert zones · {review} locations need checking',
+      'ඇඟවීම් දෙන ස්ථාන {count}යි · තව බලන්න ඕන ස්ථාන {review}යි',
+    ],
+    'zoneReady': ['100 m warning zone', 'මීටර් 100 ඇතුළත ඇඟවීමක්'],
+    'zoneReview': [
+      'Position needs checking · alerts off',
+      'තැන හරියට බලන්න ඕනේ · ඇඟවීම් නැහැ',
+    ],
+    'zoneEvidence': ['What we know', 'අපි දන්න තොරතුරු'],
+    'zoneSevere': [
+      'A past study found more severe crashes here. This is historical evidence, not a live risk ranking.',
+      'කලින් කළ අධ්‍යයනයක මෙතැන බරපතළ අනතුරු වැඩි බව සඳහන්. මේක පැරණි දත්ත මත පදනම් වූ තොරතුරක්.',
+    ],
+    'zoneStudy': [
+      'A published study identifies this area as crash-prone. It does not establish today’s exact risk.',
+      'ප්‍රකාශිත අධ්‍යයනයක මේ ප්‍රදේශයේ අනතුරු බහුල බව සඳහන්. දැන් තියෙන අවදානම හරියටම කියන්න බැහැ.',
+    ],
+    'zoneReported': [
+      'Included in the team’s supplied list. Crash frequency and severity have not been independently confirmed.',
+      'කණ්ඩායම දුන් ලැයිස්තුවේ තියෙන තැනක්. අනතුරු ගණන හෝ බරපතළ බව වෙනම තහවුරු කරලා නැහැ.',
+    ],
+    'zonePosition': ['Map position', 'සිතියමේ තැන'],
+    'zonePositionReady': [
+      'Matched to a named map feature or junction. Positions are approximate; a warning is not guaranteed.',
+      'සිතියමේ නම සඳහන් තැනකට ගැළපුවා. තැන ආසන්න වශයෙන් දක්වන්නේ; හැම විටම ඇඟවීමක් ලැබෙන බවට සහතික වෙන්න බැහැ.',
+    ],
+    'zonePositionReview': [
+      'The supplied point cannot yet be matched closely enough for a 100 m warning. It is kept for review and is not shown as an active zone.',
+      'දුන් තැන මීටර් 100 ඇඟවීමකට ගැළපෙන තරම් හරියට තහවුරු නැහැ. නැවත බලන්න තියාගෙන තියෙනවා; ඇඟවීම් දෙන්නේ නැහැ.',
+    ],
+    'zoneHint': [
+      'One notice on entering a 100 m zone. Speech needs reliable GPS and movement. Nearby warnings share a five-minute quiet period; the same place will not repeat during a visit.',
+      'මීටර් 100 ඇතුළට එද්දී එක වරක් දන්වනවා. හඬ ඇඟවීමට හොඳ GPS සංඥාවක් හා ගමන් කරන බව අවශ්‍යයි. ළඟ ළඟ තැන්වල හඬ ඇඟවීම් අතර විනාඩි පහක් තියෙනවා. එකම තැන ඉද්දී නැවත නැවත දන්වන්නේ නැහැ.',
     ],
     'source': ['Source', 'මූලාශ්‍රය'],
     'period': ['Recorded period', 'සටහන් කාලය'],
@@ -463,8 +669,8 @@ class AppWords {
       'හදිසි ඇඟවීම් ක්‍රියා කරන්නේ කෙසේද?',
     ],
     'helpEmergencyBody': [
-      'Supporting checks can start a countdown after a possible crash. “I am safe” cancels it. Test calls and messages happen only if enabled. The phone may block calls. Recorded location speech cannot be played into a normal phone call.',
-      'අනතුරක ලකුණු හා අනෙකුත් පරීක්ෂා මත ප්‍රතිචාර කාලයක් අරඹයි. “මම ආරක්ෂිතයි” එය අවලංගු කරයි. ඉඩ දී තිබේ නම් පමණක් පරීක්ෂණ ඇමතුම් හා පණිවිඩ යවයි. දුරකථනය ඇමතුම් අවහිර කළ හැකියි. සාමාන්‍ය ඇමතුමකට පටිගත කළ ස්ථාන හඬ එක් කළ නොහැකියි.',
+      "You have 30 seconds to cancel a possible crash alert. When several readings point to a severe crash, the message can be queued immediately. SMS goes to your saved relative. If you don’t respond within another 20 seconds, DriveSense calls that relative.",
+      "අනතුරක් වෙලා ඇති කියලා දැනුම් දුන්නොත් අවලංගු කරන්න තත්පර 30ක් තියෙනවා. දත්ත කිහිපයකින් බරපතළ අනතුරක් පෙන්නුවොත් වහාම SMS යවන්න සූදානම් කරනවා. SMS එක සුරැකි නෑයාට යවනවා. තව තත්පර 20ක් ඇතුළත ප්‍රතිචාරයක් නැත්නම් ඒ නෑයාටම අමතනවා.",
     ],
     'privacy': ['Your privacy', 'ඔබේ පෞද්ගලිකත්වය'],
     'privacyBody': [
@@ -484,7 +690,7 @@ class AppWords {
     ],
     'deleteConfirm': ['Delete trips and warnings?', 'ගමන් හා ඇඟවීම් මකන්නද?'],
     'delete': ['Delete', 'මකන්න'],
-    'version': ["DriveSense 1.3.0", "DriveSense 1.3.0"],
+    'version': ["DriveSense 1.0.2", "DriveSense 1.0.2"],
     'warningEye': [
       "Your eyes stayed closed. Stop safely and rest.",
       "ඇස් වැහිලා තිබුණා. පරිස්සමට නවත්තලා විවේකයක් ගන්න.",
@@ -512,11 +718,6 @@ class AppWords {
     'warningZoneEarly': [
       "A danger zone is ahead. Take care.",
       "ඉස්සරහ අනතුරු බහුල තැනක් තියෙනවා. පරිස්සමෙන් යන්න.",
-    ],
-    'warningAlarm': ['Sound and vibration check', 'හඬ හා කම්පන පරීක්ෂාව'],
-    'warningDispatch': [
-      'An alert was attempted. Open Help for details.',
-      'ඇඟවීමක් යැවීමට උත්සාහ කළා. විස්තර සඳහා උදව් බලන්න.',
     ],
     'eventTrip': ['Trip update', 'ගමන් තොරතුරක්'],
     'eventBraking': ['Sudden braking', 'හදිසි තිරිංග'],
@@ -550,6 +751,7 @@ class AppWords {
   String warning(String value) => call(switch (value) {
     'Eyes closed. Stop safely and rest' => 'warningEye',
     'Repeated head nodding. Take a break' => 'warningNod',
+    'Repeated head movement. Stay alert and rest if tired' => 'warningHead',
     'Possible fatigue. Stop safely for a break' => 'warningFatigue',
     'We cannot see your eyes clearly. Check your phone position when safe' =>
       'warningEyesHidden',
@@ -560,23 +762,22 @@ class AppWords {
       'warningTimeBreak',
     'Crash hotspot within one hundred metres. Take care' => 'warningZone',
     'Approaching a known crash hotspot' => 'warningZoneEarly',
-    'Readiness check. DriveSense alarm is working' => 'warningAlarm',
-    'Emergency test dispatch attempted. Check status' => 'warningDispatch',
     _ => 'areYouSafe',
   });
   String event(String type) => call(switch (type) {
     'trip' => 'eventTrip',
     'braking' => 'eventBraking',
     'motion' => 'eventMotion',
-    'fatigue' => 'eventFatigue',
+    'fatigue' || 'confirmed_fatigue' => 'eventFatigue',
+    'head_movement' => 'eventHead',
+    'bump' => 'eventBump',
+    'phone_movement' => 'eventPhoneMovement',
+    'risk_pattern' => 'eventPattern',
     'break_reminder' => 'eventBreak',
     'yawn' => 'eventYawn',
     'looking_away' => 'eventLooking',
     'hotspot' => 'eventZone',
-    'sos_countdown' ||
-    'test_countdown' ||
-    'sos_cancelled' ||
-    'dispatch' => 'eventAlert',
+    'sos_countdown' || 'sos_cancelled' || 'dispatch' => 'eventAlert',
     _ => 'eventOther',
   });
 }
