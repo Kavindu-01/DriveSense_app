@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:drivesense_app/main.dart';
 import 'package:drivesense_app/l10n/app_words.dart';
 import 'package:drivesense_app/services/device_monitor.dart';
+import 'package:drivesense_app/screens/release_ui.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -118,11 +119,14 @@ void main() {
     expect(saved['language'], 'si');
     expect(saved['smsLanguage'], 'en');
     expect(find.text('යෙදුමේ භාෂාව'), findsWidgets);
-    expect(find.text('හඬ දැනුම්දීම් ඉංග්‍රීසියෙන් පවතී.'), findsOneWidget);
+    expect(
+      find.text('හඬින් දෙන දැනුම්දීම් ඉංග්‍රීසියෙන් ඇහෙයි.'),
+      findsOneWidget,
+    );
     await tester.tap(find.text('ගමන').last);
     await tester.pumpAndSettle();
     await capture(tester, 'home-sinhala');
-    expect(find.text('ආරක්ෂක පරීක්ෂා නවතා ඇත'), findsOneWidget);
+    expect(find.text('ආරක්ෂක පරීක්ෂා නවත්වලා'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
   testWidgets('First launch asks for language before permissions', (
@@ -135,7 +139,7 @@ void main() {
     expect(calls, isNot(contains('permissions')));
     await tester.tap(find.text('සිංහල'));
     await tester.pumpAndSettle();
-    expect(find.text('සැහැල්ලුවෙන්, ආරක්ෂිතව ගමන් යන්න'), findsOneWidget);
+    expect(find.text('පරිස්සමට ගමන යන්න'), findsOneWidget);
     expect(calls, isNot(contains('permissions')));
     await capture(tester, 'setup-sinhala');
     await tester.pumpWidget(const SizedBox());
@@ -217,4 +221,93 @@ void main() {
     expect(m.running, isFalse);
     m.dispose();
   });
+  testWidgets('Small Sinhala screen and large text keep controls usable', (
+    tester,
+  ) async {
+    saved['language'] = 'si';
+    tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await phone(tester);
+    tester.view.physicalSize = const Size(320, 780);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await capture(tester, 'home-sinhala-small');
+    await tester.tap(find.text('සැකසුම්').last);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+  testWidgets(
+    'Covered phone reports paused eyes and driving fallback honestly',
+    (tester) async {
+      snapshot.addAll({
+        'cameraPhase': 'covered',
+        'eyeChecksAvailable': false,
+        'fatigueMode': 'driving_patterns',
+        'speedValid': true,
+        'speed': 30,
+      });
+      await phone(tester);
+      await tester.scrollUntilVisible(
+        find.text('Eye checks paused — phone covered'),
+        150,
+      );
+      expect(find.text('Eye checks paused — phone covered'), findsOneWidget);
+      expect(find.text('Your eyes can be checked'), findsNothing);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+  testWidgets(
+    'Trip summary displays top average and moving minimum without a fabricated route',
+    (tester) async {
+      final m = DeviceMonitor();
+      m.settings = saved;
+      m.history = {'events': []};
+      await tester.pumpWidget(
+        RepaintBoundary(
+          key: const ValueKey('capture'),
+          child: MaterialApp(
+            theme: driveTheme(Brightness.light),
+            home: TripPage(
+              monitor: m,
+              trip: {
+                'id': 1794733904037,
+                'distance': 1200,
+                'duration': 180,
+                'topSpeed': 54,
+                'averageSpeed': 24,
+                'minimumSpeed': 6,
+                'score': 100,
+                'events': 0,
+                'fatigue': 0,
+              },
+              route: const [],
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(find.text('Lowest moving speed'), 150);
+      expect(find.text('54.0 km/h'), findsOneWidget);
+      expect(find.text('24.0 km/h'), findsOneWidget);
+      expect(find.text('6.0 km/h'), findsOneWidget);
+      expect(find.text('No route was saved'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await capture(tester, 'trip-speeds');
+      await tester.pumpWidget(const SizedBox());
+      m.dispose();
+    },
+  );
+  test(
+    'Polling publishes one complete update rather than three partial redraws',
+    () async {
+      final m = DeviceMonitor();
+      var updates = 0;
+      m.addListener(() => updates++);
+      await m.refresh();
+      expect(updates, 1);
+      m.dispose();
+    },
+  );
 }
