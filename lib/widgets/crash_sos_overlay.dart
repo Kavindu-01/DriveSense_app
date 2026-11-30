@@ -304,4 +304,3 @@ class _CrashSosOverlayState extends State<CrashSosOverlay>
     );
   }
 }
-

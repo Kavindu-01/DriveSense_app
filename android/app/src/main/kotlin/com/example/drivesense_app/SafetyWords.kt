@@ -2,6 +2,7 @@ package com.example.drivesense_app
 
 object SafetyWords {
     private val sinhala=mapOf(
+        "Repeated head movement. Stay alert and rest if tired" to "හිස නැවත නැවත පහළට යනවා. අවධානයෙන් ඉන්න; නිදිමත නම් විවේක ගන්න",
         "Readiness check. DriveSense alarm is working" to "DriveSense අනතුරු ඇඟවීම ක්‍රියා කරයි",
         "Driving irregularity. Stay alert" to "ගමනේ හදිසි වෙනසක් දැක්කා. අවධානයෙන් යන්න",
         "Repeated driving changes. Stop safely for a break" to "ගමනේ හදිසි වෙනස්කම් කිහිපයක් දැක්කා. පරිස්සමට නවත්තලා විවේකයක් ගන්න",
@@ -18,4 +19,3 @@ object SafetyWords {
     )
     fun translate(text:String,language:String)=if(language=="si") sinhala[text] ?: "DriveSense දැනුම්දීමක්. යෙදුම බලන්න" else text
 }
-
