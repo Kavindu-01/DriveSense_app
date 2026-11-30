@@ -57,4 +57,3 @@ class SafetyRulesTest {
         assertTrue(CrashFusion.strongOverride(6.0,true,true))
     }
 }
-
