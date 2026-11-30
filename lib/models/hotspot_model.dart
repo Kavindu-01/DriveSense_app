@@ -26,3 +26,4 @@ class CrashHotspotModel {
     required this.recommendedSpeedKmh,
   });
 }
+

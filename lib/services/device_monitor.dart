@@ -30,6 +30,7 @@ class DeviceMonitor extends ChangeNotifier {
     String method, {
     dynamic arguments,
     void Function(dynamic)? onResult,
+    bool notify = true,
   }) async {
     try {
       final value = await channel.invokeMethod<dynamic>(method, arguments);
@@ -37,7 +38,7 @@ class DeviceMonitor extends ChangeNotifier {
       if (method != 'snapshot' && method != 'history' && method != 'settings') {
         error = null;
       }
-      if (!_disposed) notifyListeners();
+      if (!_disposed && notify) notifyListeners();
       return value;
     } on PlatformException catch (e) {
       error = e.code;
@@ -46,7 +47,7 @@ class DeviceMonitor extends ChangeNotifier {
     } catch (e) {
       error = 'device';
     }
-    if (!_disposed) notifyListeners();
+    if (!_disposed && notify) notifyListeners();
     return null;
   }
 
@@ -54,12 +55,21 @@ class DeviceMonitor extends ChangeNotifier {
     if (_fetching || _disposed) return;
     _fetching = true;
     try {
-      await command('snapshot', onResult: (v) => state = decode(v));
+      await command(
+        'snapshot',
+        notify: false,
+        onResult: (v) => state = decode(v),
+      );
       if (_ticks++ % 5 == 0) {
-        await command('history', onResult: (v) => history = decode(v));
+        await command(
+          'history',
+          notify: false,
+          onResult: (v) => history = decode(v),
+        );
       }
     } finally {
       _fetching = false;
+      if (!_disposed) notifyListeners();
     }
   }
 

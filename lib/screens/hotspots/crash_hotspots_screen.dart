@@ -456,3 +456,4 @@ class _CrashHotspotsScreenState extends State<CrashHotspotsScreen> {
     );
   }
 }
+
