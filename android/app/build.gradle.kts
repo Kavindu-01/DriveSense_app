@@ -54,6 +54,7 @@ dependencies {
     implementation("androidx.camera:camera-view:1.6.2")
     implementation("androidx.lifecycle:lifecycle-service:2.8.7")
     implementation("com.google.mlkit:face-detection:16.1.7")
+    implementation("com.google.mlkit:pose-detection:18.0.0-beta5")
     testImplementation("junit:junit:4.13.2")
     if (providers.gradleProperty("serviceTests").orNull == "true") {
         testImplementation("org.robolectric:robolectric:4.17")
