@@ -32,7 +32,8 @@ class MotionFilter {
 
 data class SpeedFix(val time:Long,val accuracy:Double,val reportedMps:Double?,val speedAccuracy:Double?,
                     val distance:Double?,val previousAccuracy:Double?,val satellite:Boolean)
-data class SpeedReading(val mps:Double,val displayKmh:Double,val dt:Double,val distance:Double,val trusted:Boolean)
+data class SpeedReading(val mps:Double,val displayKmh:Double,val dt:Double,val distance:Double,
+                        val trusted:Boolean,val trackable:Boolean,val reported:Boolean)
 class SpeedFilter {
     private var lastTime=0L
     private var lastMps:Double?=null
@@ -45,8 +46,10 @@ class SpeedFilter {
         if(lastTime==0L && raw==null) { lastTime=f.time; return null }
         val uncertainty=max(f.accuracy,f.previousAccuracy ?: f.accuracy)
         // Position-derived speed is only meaningful when movement exceeds the uncertainty envelope.
-        val derived=if(dt in 1.0..8.0 && f.distance!=null && f.distance>max(5.0,uncertainty*1.5)) f.distance/dt else null
-        var mps=raw ?: derived ?: if(dt in 1.0..8.0 && f.distance!=null && f.distance<uncertainty) 0.0 else return null
+        val derived=if(dt in 2.0..8.0 && f.distance!=null && f.distance>max(5.0,uncertainty*1.5)) f.distance/dt else null
+        // Give small displacements time to accumulate before classifying a fix as stationary.
+        val stationary=dt in 4.0..8.0 && f.distance!=null && f.distance<=uncertainty*1.5
+        var mps=raw ?: derived ?: if(stationary) 0.0 else return null
         if(mps>65 || !mps.isFinite()) return null
         val old=lastMps
         if(old!=null && dt in .1..8.0 && abs(mps-old)/dt>12.0) return null
@@ -62,7 +65,8 @@ class SpeedFilter {
         lastTime=f.time; lastMps=mps
         val trusted=if(raw!=null) f.satellite && f.accuracy<=25 && (f.speedAccuracy ?: 1.5)<=1.5
             else derived!=null && f.satellite && f.accuracy<=10 && dt>=2 && f.distance!!>uncertainty*3
-        return SpeedReading(mps,display,if(reliableDelta) dt else 0.0,distance,trusted)
+        val trackable=f.satellite && if(raw!=null) f.accuracy<=30 else uncertainty<=15
+        return SpeedReading(mps,display,if(reliableDelta) dt else 0.0,distance,trusted,trackable,raw!=null)
     }
 }
 
