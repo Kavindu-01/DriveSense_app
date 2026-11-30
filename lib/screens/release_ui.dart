@@ -400,6 +400,14 @@ class _HomeNavigationScreenState extends State<HomeNavigationScreen> {
       if (m.settings['resumeChecks'] != false && !m.running) {
         await m.command('start');
       }
+      if ((m.settings['contact'] as String? ?? '').isNotEmpty &&
+          m.settings['emergencyEnabled'] != false &&
+          m.settings['emergencyPermissionPrompted'] != true) {
+        final granted = await m.command('dispatchPermissions');
+        if (granted != null) {
+          await m.save({...m.settings, 'emergencyPermissionPrompted': true});
+        }
+      }
     });
   }
 
@@ -436,7 +444,9 @@ class _HomeNavigationScreenState extends State<HomeNavigationScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            if (m.number('countdown') >= 0 && m.state.containsKey('countdown'))
+            if (m.state['emergencyActive'] == true ||
+                (m.number('countdown') >= 0 &&
+                    m.state.containsKey('countdown')))
               EmergencyBanner(monitor: m),
             if ((m.state['warning'] as String? ?? '').isNotEmpty &&
                 m.number('countdown') < 0)
@@ -444,9 +454,25 @@ class _HomeNavigationScreenState extends State<HomeNavigationScreen> {
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
                 child: note(
                   context,
-                  w.warning(m.state['warning'] as String),
+                  m.state['warningLocalized'] == true
+                      ? m.state['warning'] as String
+                      : w.warning(m.state['warning'] as String),
                   '',
                   icon: Icons.warning_amber_rounded,
+                  caution: true,
+                ),
+              ),
+            if ((m.state['hotspotNotice'] as String? ?? '').isNotEmpty &&
+                (m.state['warning'] as String? ?? '').isEmpty &&
+                m.state['emergencyActive'] != true &&
+                m.number('countdown') < 0)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: note(
+                  context,
+                  m.state['hotspotNotice'] as String,
+                  '',
+                  icon: Icons.location_on_outlined,
                   caution: true,
                 ),
               ),
@@ -494,6 +520,13 @@ class _HomeNavigationScreenState extends State<HomeNavigationScreen> {
     final c = Theme.of(context).colorScheme;
     final trip = m.state['tripActive'] == true;
     final gps = m.state['speedValid'] == true;
+    final locationPhase = m.state['locationPhase'];
+    final locationHint = switch (locationPhase) {
+      'precise' || 'permission' => 'preciseLocationNeeded',
+      'disabled' => 'locationDisabled',
+      'weak' => 'weakLocation',
+      _ => 'speedUnavailable',
+    };
     return pageList([
       panel(
         context,
@@ -554,8 +587,23 @@ class _HomeNavigationScreenState extends State<HomeNavigationScreen> {
             if (!gps)
               Center(
                 child: Text(
-                  w('speedUnavailable'),
+                  w(locationHint),
                   style: Theme.of(context).textTheme.bodySmall,
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            if (!gps &&
+                (locationPhase == 'precise' ||
+                    locationPhase == 'permission' ||
+                    locationPhase == 'disabled'))
+              Center(
+                child: TextButton(
+                  onPressed: () => m.command(
+                    locationPhase == 'disabled'
+                        ? 'locationSettings'
+                        : 'appSettings',
+                  ),
+                  child: Text(w('openLocationSettings')),
                 ),
               ),
             const SizedBox(height: 28),
@@ -597,6 +645,41 @@ class _HomeNavigationScreenState extends State<HomeNavigationScreen> {
           ],
         ),
       ),
+      if (m.running && m.state['contactReady'] == false)
+        note(
+          context,
+          w('contactIncomplete'),
+          w('contactIncompleteHint'),
+          icon: Icons.contact_phone_outlined,
+          caution: true,
+        ),
+      if (m.running && m.number('alarmMax') > 0 && m.number('alarmVolume') == 0)
+        note(
+          context,
+          w('alarmMuted'),
+          w('alarmMutedHint'),
+          icon: Icons.volume_off_outlined,
+          caution: true,
+        ),
+      if (m.running &&
+          m.state['contactReady'] == true &&
+          (m.state['smsPermission'] == false ||
+              m.state['callPermission'] == false))
+        panel(
+          context,
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(w('permissionsHint')),
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                onPressed: () => m.command('dispatchPermissions'),
+                icon: const Icon(Icons.sms_outlined),
+                label: Text(w('callPermissions')),
+              ),
+            ],
+          ),
+        ),
       if (m.error != null || (m.state['issue'] as String? ?? '').isNotEmpty)
         note(
           context,
@@ -769,6 +852,11 @@ class EmergencyBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final w = words(monitor);
     final c = Theme.of(context).colorScheme;
+    final records = monitor.state['smsStatus'] as List? ?? [];
+    final incident = monitor.state['emergencyIncident'];
+    final currentSms = records
+        .where((record) => record['incident'] == incident)
+        .lastOrNull;
     return Container(
       width: double.infinity,
       color: c.errorContainer,
@@ -785,10 +873,27 @@ class EmergencyBanner extends StatelessWidget {
             ),
           ),
           Text(
-            w('respondSeconds', {
-              'seconds': monitor.number('countdown').toInt(),
-            }),
+            w(
+              switch (monitor.state['emergencyPhase']) {
+                'call_pending' => 'smsQueuedCallIn',
+                'contact_missing' => 'contactIncomplete',
+                'call_attempted' => 'callRequested',
+                'call_blocked' => 'callBlocked',
+                'disabled' => 'alertOffHint',
+                _ => 'respondSeconds',
+              },
+              {'seconds': monitor.number('countdown').toInt().clamp(0, 60)},
+            ),
           ),
+          if (monitor.state['emergencyPhase'] == 'contact_missing')
+            Text(w('contactIncompleteHint')),
+          if (currentSms != null) Text(w('sms_${currentSms['state']}')),
+          if ([
+            'call_pending',
+            'call_attempted',
+            'call_blocked',
+          ].contains(monitor.state['emergencyPhase']))
+            Text(w('smsCannotRecall')),
           const SizedBox(height: 8),
           FilledButton(
             onPressed: () => monitor.command('cancel'),
@@ -800,22 +905,18 @@ class EmergencyBanner extends StatelessWidget {
   }
 }
 
-Future<void> startEmergency(
-  BuildContext context,
-  DeviceMonitor m, {
-  bool practice = false,
-}) async {
+Future<void> startEmergency(BuildContext context, DeviceMonitor m) async {
   final w = words(m);
   final ok = await confirm(
     context,
     w,
     w('confirmAlert'),
-    '${w('confirmAlertBody')}\n\n${w(m.settings['autoDispatch'] == true ? 'alertOnHint' : 'alertOffHint')}',
+    '${w('confirmAlertBody')}\n\n${w(m.settings['emergencyEnabled'] == true ? 'alertOnHint' : 'alertOffHint')}',
     w('startAlert'),
   );
   if (!ok) return;
   if (!m.running) await enableChecks(m);
-  await m.command('testCountdown');
+  await m.command('sosCountdown');
 }
 
 class CameraCheckPage extends StatefulWidget {
@@ -871,7 +972,10 @@ class _CameraCheckPageState extends State<CameraCheckPage> {
             ClipRRect(
               borderRadius: BorderRadius.circular(24),
               child: SizedBox(
-                height: 340,
+                height: (MediaQuery.sizeOf(context).height * .45).clamp(
+                  180.0,
+                  340.0,
+                ),
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
@@ -913,7 +1017,7 @@ class _CameraCheckPageState extends State<CameraCheckPage> {
               eyes ? w('cameraReady') : cameraText(m),
               w(
                 eyes
-                    ? 'cameraSafeTest'
+                    ? 'cameraPositionReady'
                     : m.state['cameraPhase'] == 'failed'
                     ? 'cameraRetryBody'
                     : 'cameraAdvice',
@@ -925,6 +1029,52 @@ class _CameraCheckPageState extends State<CameraCheckPage> {
               w('retry'),
               busy ? null : () => prepare(force: true),
               icon: Icons.refresh,
+            ),
+            panel(
+              context,
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      coveragePill(
+                        context,
+                        w(eyes ? 'eyesAvailable' : 'eyesUnavailable'),
+                        eyes,
+                      ),
+                      coveragePill(
+                        context,
+                        w(
+                          m.state['headAvailable'] == true
+                              ? 'headAvailable'
+                              : 'headUnavailable',
+                        ),
+                        m.state['headAvailable'] == true,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    w(
+                      'headPhase_${m.state['headPhase'] as String? ?? 'waiting'}',
+                    ),
+                    style: const TextStyle(height: 1.6),
+                  ),
+                  if (m.state['headSource'] == 'pose')
+                    Text(w('poseLowerConfidence')),
+                  if ((m.number('imageLuma') < 5 ||
+                          m.number('imageContrast') < 3) &&
+                      frame)
+                    Text(w('tooDark')),
+                  OutlinedButton.icon(
+                    onPressed: () => m.command('recalibrateHead'),
+                    icon: const Icon(Icons.center_focus_strong),
+                    label: Text(w('recalibrateHead')),
+                  ),
+                ],
+              ),
             ),
             if (m.state['cameraPhase'] == 'permission')
               TextButton(
@@ -1021,6 +1171,7 @@ class TripsView extends StatelessWidget {
               trailing: const Icon(Icons.chevron_right),
               onTap: () async {
                 final raw = await m.command('route', arguments: trip['id']);
+                await m.loadTripEvents((trip['id'] as num).toInt());
                 if (context.mounted) {
                   await Navigator.push(
                     context,
@@ -1057,22 +1208,31 @@ class TripPage extends StatelessWidget {
     builder: (context, _) {
       final m = monitor;
       final w = words(m);
-      final km = (trip['distance'] as num) / 1000;
+      final summary =
+          (m.history['trips'] as List? ?? [])
+              .whereType<Map>()
+              .where((item) => item['id'] == trip['id'])
+              .firstOrNull ??
+          trip;
+      final km = (summary['distance'] as num) / 1000;
       final economy = (m.settings['kmPerLitre'] as num?)?.toDouble() ?? 35;
-      final events = (m.history['events'] as List? ?? [])
-          .where(
-            (e) =>
-                e['trip'] == trip['id'] &&
-                e['type'] != 'diagnostic' &&
-                e['type'] != 'error',
-          )
-          .toList();
+      final events =
+          (m.tripEventRecords[(trip['id'] as num).toInt()] ??
+                  m.history['events'] as List? ??
+                  [])
+              .where(
+                (e) =>
+                    e['trip'] == trip['id'] &&
+                    e['type'] != 'diagnostic' &&
+                    e['type'] != 'error',
+              )
+              .toList();
       return Scaffold(
         appBar: AppBar(title: Text(w('tripSummary'))),
         body: SafeArea(
           child: pageList([
             Text(
-              stamp(m, trip['id']),
+              stamp(m, summary['id']),
               style: Theme.of(context).textTheme.titleMedium,
             ),
             const SizedBox(height: 16),
@@ -1087,18 +1247,18 @@ class TripPage extends StatelessWidget {
               context,
               metricGrid(context, [
                 (w('distance'), '${km.toStringAsFixed(2)} km'),
-                (w('time'), durationText(trip['duration'] as num)),
-                (w('topSpeed'), speedText(trip['topSpeed'])),
+                (w('time'), durationText(summary['duration'] as num)),
+                (w('topSpeed'), speedText(summary['topSpeed'])),
                 (
                   w('averageSpeed'),
                   speedText(
-                    trip['averageSpeed'] ??
-                        ((trip['duration'] as num) > 0
-                            ? km / (trip['duration'] as num) * 3600
+                    summary['averageSpeed'] ??
+                        ((summary['duration'] as num) > 0
+                            ? km / (summary['duration'] as num) * 3600
                             : null),
                   ),
                 ),
-                (w('minimumSpeed'), speedText(trip['minimumSpeed'])),
+                (w('minimumSpeed'), speedText(summary['minimumSpeed'])),
               ]),
             ),
             Padding(
@@ -1110,22 +1270,76 @@ class TripPage extends StatelessWidget {
             ),
             note(
               context,
-              '${w('drivingScore')} • ${trip['score']}',
-              w('scoreHint'),
+              w(
+                ((summary['scoreVersion'] as num? ?? 0) >= 2)
+                    ? (summary['scoreStatus'] == 'insufficient'
+                          ? 'scoreInsufficient'
+                          : 'scoreProvisional')
+                    : 'scoreLegacy',
+              ),
+              w('fairScoreHint'),
               icon: Icons.shield_outlined,
+            ),
+            if (((summary['scoreVersion'] as num? ?? 0) >= 2) &&
+                summary['score'] is num)
+              panel(
+                context,
+                metricGrid(context, [
+                  (w('drivingScore'), summary['score'].toString()),
+                  (w('safetyCategory'), summary['safetyScore'].toString()),
+                  (
+                    w('smoothnessCategory'),
+                    summary['smoothnessScore'].toString(),
+                  ),
+                ]),
+              ),
+            panel(
+              context,
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    w('scoreCounted', {
+                      'count': summary['scoredEvents'] as num? ?? 0,
+                    }),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    w('scoreReviewed', {
+                      'count': summary['reviewedEvents'] as num? ?? 0,
+                    }),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(w('scoreCalibrationHint')),
+                ],
+              ),
             ),
             panel(
               context,
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('${w('drivingEvents')}: ${trip['events']}'),
+                  Text('${w('drivingEvents')}: ${summary['events']}'),
                   const SizedBox(height: 10),
-                  Text('${w('tiredEvents')}: ${trip['fatigue']}'),
+                  Text(
+                    w('drivingCoverage', {
+                      'observed': durationText(
+                        summary['gpsObservedSeconds'] as num? ?? 0,
+                      ),
+                      'total': durationText(summary['duration'] as num? ?? 0),
+                    }),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    (summary['eyeObservedSeconds'] as num? ?? 0) <= 0 &&
+                            (summary['fatigue'] as num? ?? 0) == 0
+                        ? w('fatigueNoCoverage')
+                        : '${w('tiredEvents')}: ${summary['fatigue']}',
+                  ),
                   const SizedBox(height: 10),
                   Text(
                     w('eyeCoverage', {
-                      'seconds': trip['eyeObservedSeconds'] as num? ?? 0,
+                      'seconds': summary['eyeObservedSeconds'] as num? ?? 0,
                     }),
                   ),
                 ],
@@ -1155,7 +1369,49 @@ class TripPage extends StatelessWidget {
               ListTile(
                 leading: const Icon(Icons.circle_outlined, size: 18),
                 title: Text(w.event(e['type'] as String)),
-                subtitle: Text(stamp(m, e['time'])),
+                subtitle: Text(
+                  '${stamp(m, e['time'])}\n${w(e['reviewedNormal'] == true
+                      ? 'eventReviewedNormal'
+                      : (e['scoredManeuver'] as String? ?? '').isNotEmpty || (e['safetyWeight'] as num? ?? 0) > 0 || (e['smoothnessWeight'] as num? ?? 0) > 0
+                      ? 'eventAffectsScore'
+                      : 'eventNoPenalty')}',
+                ),
+                trailing:
+                    e['id'] is num &&
+                        [
+                          'braking',
+                          'motion',
+                          'bump',
+                          'risk_pattern',
+                          'confirmed_fatigue',
+                          'head_movement',
+                        ].contains(e['type'])
+                    ? PopupMenuButton<bool>(
+                        tooltip: w('reviewEvent'),
+                        itemBuilder: (_) => [
+                          PopupMenuItem(
+                            value: e['reviewedNormal'] != true,
+                            child: Text(
+                              w(
+                                e['reviewedNormal'] == true
+                                    ? 'restoreEvent'
+                                    : 'markNormal',
+                              ),
+                            ),
+                          ),
+                        ],
+                        onSelected: (normal) async {
+                          await m.command(
+                            'reviewEvent',
+                            arguments: {'id': e['id'], 'normal': normal},
+                          );
+                          await m.loadTripEvents(
+                            (summary['id'] as num).toInt(),
+                          );
+                          await m.reloadHistory();
+                        },
+                      )
+                    : null,
               ),
           ]),
         ),
@@ -1171,18 +1427,38 @@ class JourneyMap extends StatelessWidget {
     this.route = const [],
     this.events = const [],
     this.tripSummary = false,
+    this.groups = const [],
+    this.overview = false,
+    this.fullPage = false,
   });
   final DeviceMonitor monitor;
   final List route;
   final List events;
   final bool tripSummary;
+  final List<RouteGroup> groups;
+  final bool overview;
+  final bool fullPage;
   @override
   Widget build(BuildContext context) {
     final m = monitor;
     final points = route
         .map((p) => LatLng((p[0] as num).toDouble(), (p[1] as num).toDouble()))
         .toList();
-    final zones = m.state['hotspots'] as List? ?? [];
+    final zones = (m.state['hotspots'] as List? ?? [])
+        .where((h) => h['alertsEnabled'] == true)
+        .toList();
+    LatLng zonePoint(dynamic h) => LatLng(
+      (h['latitude'] as num).toDouble(),
+      (h['longitude'] as num).toDouble(),
+    );
+    Color zoneColor(dynamic h) => switch (h['priority']) {
+      2 => const Color(0xffbf4035),
+      1 => const Color(0xffce7027),
+      _ => const Color(0xff927130),
+    };
+    final fitPoints = overview || (fullPage && groups.isEmpty)
+        ? zones.map(zonePoint).toList()
+        : [...points, ...groups.expand((group) => group.points)];
     final lat = tripSummary ? null : m.state['latitude'] as num?;
     final lon = tripSummary ? null : m.state['longitude'] as num?;
     if (tripSummary && points.isEmpty) {
@@ -1193,30 +1469,65 @@ class JourneyMap extends StatelessWidget {
         icon: Icons.map_outlined,
       );
     }
-    final center = points.isNotEmpty
-        ? points.first
+    final center = fitPoints.isNotEmpty
+        ? fitPoints.first
         : lat != null && lon != null
         ? LatLng(lat.toDouble(), lon.toDouble())
-        : const LatLng(6.9271, 79.8612);
+        : const LatLng(7.0, 80.4);
     return ClipRRect(
       borderRadius: BorderRadius.circular(24),
       child: SizedBox(
-        height: 320,
+        height: fullPage ? double.infinity : 320,
         child: FlutterMap(
-          options: MapOptions(initialCenter: center, initialZoom: 12),
+          options: MapOptions(
+            initialCenter: center,
+            initialZoom: fullPage ? 7.5 : 12,
+            initialCameraFit: fitPoints.length > 1
+                ? CameraFit.coordinates(
+                    coordinates: fitPoints,
+                    padding: const EdgeInsets.all(30),
+                    maxZoom: 16,
+                  )
+                : null,
+          ),
           children: [
             TileLayer(
               urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
               userAgentPackageName: 'com.example.drivesense_app',
             ),
-            if (points.isNotEmpty)
+            CircleLayer(
+              circles: [
+                for (final h in zones)
+                  CircleMarker(
+                    point: LatLng(
+                      (h['latitude'] as num).toDouble(),
+                      (h['longitude'] as num).toDouble(),
+                    ),
+                    radius: 100,
+                    useRadiusInMeter: true,
+                    color: zoneColor(h).withValues(alpha: .18),
+                    borderColor: zoneColor(h),
+                    borderStrokeWidth: 1.5,
+                  ),
+              ],
+            ),
+            if (points.isNotEmpty || groups.isNotEmpty)
               PolylineLayer(
                 polylines: [
-                  Polyline(
-                    points: points,
-                    color: const Color(0xFF22734D),
-                    strokeWidth: 5,
-                  ),
+                  for (final group in groups)
+                    Polyline(
+                      points: group.points,
+                      color: group.color,
+                      strokeWidth: 5,
+                      borderStrokeWidth: 1,
+                      borderColor: Colors.white,
+                    ),
+                  if (points.isNotEmpty)
+                    Polyline(
+                      points: points,
+                      color: const Color(0xFF22734D),
+                      strokeWidth: 5,
+                    ),
                 ],
               ),
             MarkerLayer(
@@ -1229,15 +1540,33 @@ class JourneyMap extends StatelessWidget {
                       color: Color(0xFF22734D),
                     ),
                   ),
-                for (final h in zones)
-                  Marker(
-                    point: LatLng(
-                      (h['latitude'] as num).toDouble(),
-                      (h['longitude'] as num).toDouble(),
+                if (fullPage)
+                  for (final h in zones)
+                    Marker(
+                      point: zonePoint(h),
+                      width: 6,
+                      height: 6,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: zoneColor(h),
+                          shape: BoxShape.circle,
+                        ),
+                      ),
                     ),
-                    child: const Icon(
-                      Icons.warning_amber_rounded,
-                      color: Color(0xFFA36416),
+                for (final group in groups.where((group) => group.count > 1))
+                  Marker(
+                    point: group.points[group.points.length ~/ 2],
+                    width: 28,
+                    height: 28,
+                    child: Material(
+                      shape: const CircleBorder(),
+                      color: group.color,
+                      child: Center(
+                        child: Text(
+                          group.count.toString(),
+                          style: const TextStyle(color: Colors.white),
+                        ),
+                      ),
                     ),
                   ),
                 for (final e in events.where(
@@ -1395,7 +1724,7 @@ class SettingsView extends StatelessWidget {
           ],
         ),
       ),
-      titleText(context, w('alarmTest')),
+      titleText(context, w('alarmVolume')),
       panel(
         context,
         Column(
@@ -1403,10 +1732,20 @@ class SettingsView extends StatelessWidget {
           children: [
             Text(w('alarmHint')),
             const SizedBox(height: 12),
-            actionButton(w('alarmTest'), () async {
-              if (!m.running) await enableChecks(m);
-              await m.command('alarm');
-            }, icon: Icons.volume_up_outlined),
+            Text(w('alarmVolume')),
+            if (m.number('alarmMax') > 0)
+              Slider(
+                value: (m.number('alarmVolume') / m.number('alarmMax')).clamp(
+                  0,
+                  1,
+                ),
+                onChanged: (v) async {
+                  await m.command('alarmVolume', arguments: v);
+                  await m.refresh();
+                },
+              ),
+            Text(w('alarmStreamHint')),
+            const SizedBox(height: 12),
             Text(w('speechVolume')),
             Slider(
               value: ((m.settings['volume'] as num?)?.toDouble() ?? 0.8).clamp(
@@ -1427,49 +1766,21 @@ class SettingsView extends StatelessWidget {
           children: [
             SwitchListTile.adaptive(
               contentPadding: EdgeInsets.zero,
-              title: Text(w('practiceDispatch')),
-              subtitle: Text(w('practiceHint')),
-              value: m.settings['autoDispatch'] == true,
+              title: Text(w('automaticDispatch')),
+              subtitle: Text(w('automaticDispatchHint')),
+              value: m.settings['emergencyEnabled'] != false,
               onChanged: (v) async {
-                if (v &&
-                    !await confirm(
-                      context,
-                      w,
-                      w('practiceDispatch'),
-                      w('practiceHint'),
-                      w('continue'),
-                    )) {
-                  return;
-                }
                 if (v) await m.command('dispatchPermissions');
-                await save('autoDispatch', v);
+                await save('emergencyEnabled', v);
               },
             ),
+            OutlinedButton.icon(
+              onPressed: () => m.command('dispatchPermissions'),
+              icon: const Icon(Icons.sms_outlined),
+              label: Text(w('callPermissions')),
+            ),
             const SizedBox(height: 10),
-            Text(
-              '${w('testNumber')}: placeholder',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-            const SizedBox(height: 14),
-            Text(
-              w('noPublicCalls'),
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-            const SizedBox(height: 16),
-            Text(
-              w('countdownSetting', {
-                'seconds': (m.settings['countdown'] as num? ?? 30).toInt(),
-              }),
-            ),
-            Slider(
-              value: ((m.settings['countdown'] as num?)?.toDouble() ?? 30)
-                  .clamp(15, 60),
-              min: 15,
-              max: 60,
-              divisions: 9,
-              onChanged: (v) => m.previewSetting('countdown', v.round()),
-              onChangeEnd: (v) => save('countdown', v.round()),
-            ),
+            Text(w('countdownSetting', {'seconds': 30})),
           ],
         ),
       ),
@@ -1596,6 +1907,10 @@ class _DetailsPageState extends State<DetailsPage> {
                   'vehicle': vehicle,
                   'driverSide': position,
                 });
+                if (fields['contact']!.text.trim().isNotEmpty &&
+                    m.settings['emergencyEnabled'] != false) {
+                  await m.command('dispatchPermissions');
+                }
                 if (context.mounted) Navigator.pop(context);
               }, icon: Icons.check),
             ]),
@@ -1656,6 +1971,25 @@ class HelpPage extends StatelessWidget {
                 children: [sensorCoverage(context, m)],
               ),
             ),
+            panel(
+              context,
+              ExpansionTile(
+                tilePadding: EdgeInsets.zero,
+                title: Text(w('dispatchStatus')),
+                children: [
+                  for (final record
+                      in (m.state['smsStatus'] as List? ?? []).reversed.take(
+                        10,
+                      ))
+                    ListTile(
+                      title: Text((record as Map)['recipient'].toString()),
+                      subtitle: Text(w('sms_${record['state']}')),
+                    ),
+                  if ((m.state['smsStatus'] as List? ?? []).isEmpty)
+                    Text(w('noDeliveryRecords')),
+                ],
+              ),
+            ),
             actionButton(w('shareReport'), () async {
               if (await confirm(
                 context,
@@ -1667,23 +2001,6 @@ class HelpPage extends StatelessWidget {
                 await m.command('shareReport');
               }
             }, icon: Icons.ios_share_outlined),
-            OutlinedButton.icon(
-              onPressed: () => startEmergency(context, m, practice: true),
-              icon: const Icon(Icons.timer_outlined),
-              label: Text(w('practiceAlert')),
-            ),
-            const SizedBox(height: 12),
-            OutlinedButton.icon(
-              onPressed: () => m.command('dialTest'),
-              icon: const Icon(Icons.phone_outlined),
-              label: Text(w('callTest')),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              w('noPublicCalls'),
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-            const SizedBox(height: 20),
             TextButton(
               onPressed: m.running
                   ? null
@@ -1709,65 +2026,139 @@ class HelpPage extends StatelessWidget {
   );
 }
 
-class MapViewPage extends StatelessWidget {
+class MapViewPage extends StatefulWidget {
   const MapViewPage({super.key, required this.monitor});
   final DeviceMonitor monitor;
+
+  @override
+  State<MapViewPage> createState() => _MapViewPageState();
+}
+
+class _MapViewPageState extends State<MapViewPage> {
+  List<RouteGroup> groups = [];
+  String? revision;
+  bool overview = false;
+  int mapRevision = 0;
+
   @override
   Widget build(BuildContext context) {
-    final m = monitor;
-    final w = words(m);
-    final zones = m.state['hotspots'] as List? ?? [];
-    return pageList([
-      Text(
-        w('mapTitle'),
-        style: Theme.of(context).textTheme.headlineMedium
-            ?.copyWith(fontWeight: FontWeight.w700),
-      ),
-      const SizedBox(height: 16),
-      JourneyMap(monitor: m, route: m.state['route'] as List? ?? []),
-      const SizedBox(height: 12),
-      Text(w('mapHint'), style: Theme.of(context).textTheme.bodySmall),
-      const SizedBox(height: 20),
-      note(
-        context,
-        w(zones.isEmpty ? 'noZones' : 'zoneCount', {'count': zones.length}),
-        w(zones.isEmpty ? 'noZonesHint' : 'zoneHint'),
-        icon: Icons.location_on_outlined,
-      ),
-      actionButton(w('importZones'), () async {
-        final result = await m.command('importHotspots');
-        if (result == 'Import cancelled') return;
-        if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(w(result == null ? 'importError' : 'imported')),
-            ),
-          );
-        }
-        await m.refresh();
-      }, icon: Icons.file_open_outlined),
-      for (final z in zones)
-        panel(
-          context,
-          ExpansionTile(
-            tilePadding: EdgeInsets.zero,
-            title: Text(z['name'] as String),
-            children: [
-              ListTile(
-                title: Text(w('source')),
-                subtitle: Text(z['source'] as String),
-              ),
-              ListTile(
-                title: Text(w('period')),
-                subtitle: Text(
-                  z['period'] == 'Unknown observation period'
-                      ? w('unknownPeriod')
-                      : z['period'] as String,
+    final monitor = widget.monitor;
+    final ids = (monitor.history['trips'] as List? ?? [])
+        .map((trip) => (trip['id'], trip['complete']))
+        .join(',');
+    if (revision != ids) {
+      revision = ids;
+      monitor.command('recentRoutes', notify: false).then((response) {
+        if (!mounted || revision != ids || response is! String) return;
+        final routes = (jsonDecode(response) as List).map(
+          (route) => (route as List)
+              .map(
+                (point) => LatLng(
+                  (point[0] as num).toDouble(),
+                  (point[1] as num).toDouble(),
                 ),
-              ),
-            ],
-          ),
+              )
+              .toList(),
+        );
+        setState(() {
+          groups = groupRecentRoutes(routes);
+          mapRevision++;
+        });
+      });
+    }
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        JourneyMap(
+          key: ValueKey((mapRevision, overview)),
+          monitor: monitor,
+          groups: groups,
+          overview: overview,
+          fullPage: true,
         ),
-    ]);
+        if (groups.isNotEmpty)
+          Positioned(
+            top: 12,
+            right: 12,
+            child: IconButton.filledTonal(
+              tooltip: words(monitor)(
+                overview ? 'mapRecentTrips' : 'mapOverview',
+              ),
+              onPressed: () => setState(() => overview = !overview),
+              icon: Icon(overview ? Icons.route : Icons.public),
+            ),
+          ),
+      ],
+    );
   }
+}
+
+class RouteGroup {
+  RouteGroup(this.points, this.baseColor);
+  final List<LatLng> points;
+  final Color baseColor;
+  int count = 1;
+  Color get color => Color.lerp(
+    baseColor,
+    Colors.white,
+    ((count - 1) * .045).clamp(0.0, .35),
+  )!;
+}
+
+List<RouteGroup> groupRecentRoutes(Iterable<List<LatLng>> routes) {
+  const distance = Distance();
+  const colors = [
+    Color(0xff117650),
+    Color(0xff315fbe),
+    Color(0xff8637ae),
+    Color(0xff9f4a13),
+    Color(0xff006a79),
+    Color(0xff984368),
+    Color(0xff596822),
+    Color(0xff4f5394),
+    Color(0xff2b706c),
+    Color(0xff905432),
+  ];
+  final groups = <RouteGroup>[];
+  final traces = <List<LatLng>>[];
+  for (final route in routes.where((route) => route.length >= 2).take(10)) {
+    final cumulative = [0.0];
+    for (var i = 1; i < route.length; i++) {
+      cumulative.add(cumulative.last + distance(route[i - 1], route[i]));
+    }
+    var segment = 1;
+    final trace = List.generate(41, (index) {
+      final offset = cumulative.last * index / 40;
+      while (segment < cumulative.length - 1 && cumulative[segment] < offset) {
+        segment++;
+      }
+      final start = route[segment - 1];
+      final end = route[segment];
+      final length = cumulative[segment] - cumulative[segment - 1];
+      final fraction = length > 0
+          ? (offset - cumulative[segment - 1]) / length
+          : 0.0;
+      return LatLng(
+        start.latitude + (end.latitude - start.latitude) * fraction,
+        start.longitude + (end.longitude - start.longitude) * fraction,
+      );
+    });
+    final match = traces.indexWhere(
+      (previous) =>
+          distance(previous.first, trace.first) <= 120 &&
+          distance(previous.last, trace.last) <= 120 &&
+          List.generate(
+                trace.length,
+                (i) => distance(previous[i], trace[i]),
+              ).where((meters) => meters <= 175).length >=
+              33,
+    );
+    if (match >= 0) {
+      groups[match].count++;
+    } else {
+      groups.add(RouteGroup(route, colors[groups.length]));
+      traces.add(trace);
+    }
+  }
+  return groups;
 }

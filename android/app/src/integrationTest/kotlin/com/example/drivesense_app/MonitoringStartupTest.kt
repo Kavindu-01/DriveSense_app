@@ -3,7 +3,10 @@ package com.example.drivesense_app
 import android.Manifest
 import android.app.Application
 import android.content.Intent
+import android.location.Location
+import android.location.LocationManager
 import android.os.Looper
+import android.os.SystemClock
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
@@ -20,6 +23,38 @@ import java.time.Duration
 @Config(sdk=[35],application=DriveSenseApplication::class)
 @LooperMode(LooperMode.Mode.PAUSED)
 class MonitoringStartupTest {
+    @Test fun gpsSubscriptionRecoversAfterPrecisePermissionAndProviderEnable() {
+        val app=RuntimeEnvironment.getApplication()
+        val permissions=Shadows.shadowOf(app)
+        permissions.grantPermissions(Manifest.permission.ACCESS_COARSE_LOCATION,Manifest.permission.POST_NOTIFICATIONS)
+        SafetyStore(app).use { it.saveSettings(JSONObject().put("camera",false).put("uiVersion",2)) }
+        val controller=Robolectric.buildService(MonitoringService::class.java).create()
+        val service=controller.get()
+        val locations=Shadows.shadowOf(service.getSystemService(LocationManager::class.java))
+        val loop=Shadows.shadowOf(Looper.getMainLooper())
+        val provider=LocationManager.GPS_PROVIDER
+        locations.setProviderEnabled(provider,false)
+        try {
+            service.onStartCommand(Intent(app,MonitoringService::class.java),0,1)
+            assertEquals("precise",JSONObject(service.snapshot()).getString("locationPhase"))
+            permissions.grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
+            service.recoverLocation()
+            assertEquals("disabled",JSONObject(service.snapshot()).getString("locationPhase"))
+            locations.setProviderEnabled(provider,true)
+            loop.idleFor(Duration.ofSeconds(6))
+            locations.simulateLocation(Location(provider).apply {
+                latitude=6.84
+                longitude=80.00
+                speed=10f
+                accuracy=5f
+                elapsedRealtimeNanos=SystemClock.elapsedRealtimeNanos()
+            })
+            loop.idle()
+            val state=JSONObject(service.snapshot())
+            assertEquals("ready",state.getString("locationPhase"))
+            assertTrue(state.getBoolean("speedValid"))
+        } finally { controller.destroy() }
+    }
     @Test fun armedServiceSurvivesRepeatedChecksWithoutCameraView() {
         val app=RuntimeEnvironment.getApplication()
         Shadows.shadowOf(app).grantPermissions(

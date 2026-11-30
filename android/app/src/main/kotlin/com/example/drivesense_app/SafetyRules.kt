@@ -24,4 +24,3 @@ object CrashFusion {
     }
     fun strongOverride(peakG:Double,gps:Boolean,audio:Boolean):Boolean = peakG>=5.0 && gps && audio
 }
-
