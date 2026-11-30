@@ -30,10 +30,21 @@ class DrivingSignalsTest {
         val f=SpeedFilter()
         f.observe(fix(1000,null))
         for(t in 2000L..20000L step 1000) {
-            val v=f.observe(fix(t,null,4.0))!!
+            val v=f.observe(fix(t,null,4.0)) ?: continue
             assertEquals(0.0,v.displayKmh,0.0)
             assertEquals(0.0,v.distance,0.0)
         }
+    }
+    @Test fun smallPositionChangesAccumulateWithoutReportingAStopTooSoon() {
+        val f=SpeedFilter()
+        assertNull(f.observe(fix(1000,null)))
+        assertNull(f.observe(fix(2000,null,3.0)))
+        assertNull(f.observe(fix(3000,null,6.0)))
+        val v=f.observe(fix(4000,null,9.0))!!
+        assertEquals(3.0,v.mps,.01)
+        assertTrue(v.trackable)
+        assertFalse(v.reported)
+        assertFalse(v.trusted)
     }
     @Test fun dopplerSpeedTakesPriorityOverNoisyCoordinateDistance() {
         val f=SpeedFilter(); f.observe(fix(1000,10.0))
@@ -44,7 +55,8 @@ class DrivingSignalsTest {
     }
     @Test fun inaccurateSpeedDoesNotBecomeTrustedMotionEvidence() {
         val f=SpeedFilter(); f.observe(fix(1000,0.0))
-        val v=f.observe(fix(2000,40.0,2.0,speedAccuracy=8.0))!!
+        assertNull(f.observe(fix(2000,40.0,2.0,speedAccuracy=8.0)))
+        val v=f.observe(fix(5000,40.0,2.0,speedAccuracy=8.0))!!
         assertFalse(v.trusted); assertEquals(0.0,v.displayKmh,0.0)
     }
     @Test fun impossibleSpeedJumpAndOutOfOrderFixAreRejected() {

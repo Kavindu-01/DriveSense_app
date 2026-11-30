@@ -78,6 +78,21 @@ class DeviceMonitor extends ChangeNotifier {
     await command('settings', onResult: (v) => settings = decode(v));
   }
 
+  final Map<int, List<dynamic>> tripEventRecords = {};
+  Future<void> reloadHistory() async {
+    await command('history', onResult: (v) => history = decode(v));
+  }
+
+  Future<void> loadTripEvents(int id) async {
+    await command(
+      'tripEvents',
+      arguments: id,
+      onResult: (v) {
+        tripEventRecords[id] = jsonDecode(v as String) as List;
+      },
+    );
+  }
+
   bool get running => state['running'] == true;
   void previewSetting(String key, Object value) {
     settings = {...settings, key: value};
